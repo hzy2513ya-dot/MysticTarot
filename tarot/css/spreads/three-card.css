@@ -1,0 +1,44 @@
+/* ================================================================
+   三张牌阵（线性布局）— CSS Grid
+   过去 — 现在 — 未来
+   三张牌保持同一基线，避免结果页出现失衡的错位排版
+   ================================================================ */
+
+/* === 桌面端 (>1024px) === */
+
+.result-layout-linear {
+    grid-template-columns: 1fr 1fr 1fr;
+    grid-template-rows: auto;
+    max-width: 760px;
+}
+
+.result-layout-linear .result-card-slot:nth-child(1) { grid-column: 1; grid-row: 1; }
+.result-layout-linear .result-card-slot:nth-child(2) { grid-column: 2; grid-row: 1; }
+.result-layout-linear .result-card-slot:nth-child(3) { grid-column: 3; grid-row: 1; }
+
+.result-layout-linear .result-card-slot:nth-child(2) .result-card {
+    border-color: var(--ui-accent);
+    box-shadow: 0 6px 24px rgba(216, 180, 106, 0.2);
+}
+
+/* === 平板端 (601px - 1024px) === */
+
+@media (max-width: 1024px) {
+    .result-layout-linear {
+        gap: clamp(8px, 1.5vw, 16px);
+        padding: clamp(8px, 2vw, 20px);
+    }
+}
+
+/* === 手机端 (≤600px) === */
+
+@media (max-width: 600px) {
+    .result-layout-linear {
+        gap: 6px;
+        padding: 8px;
+    }
+
+    .result-layout-linear .result-card-slot {
+        max-width: clamp(64px, 23vw, 92px);
+    }
+}

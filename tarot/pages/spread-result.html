@@ -1,0 +1,409 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Mystic Tarot | 牌阵解读结果</title>
+    <link rel="icon" type="image/svg+xml" href="../favicon.svg">
+    <link rel="stylesheet" href="../style.css?v=20261115-auth1">
+    <link rel="stylesheet" href="../css/auth.css?v=20261115-auth1">
+    <script src="../js/auth-guard.js?v=20261115-auth1"></script>
+    <link rel="stylesheet" href="../css/spreads/three-card.css?v=20261108-3">
+    <link rel="stylesheet" href="../css/spreads/celtic-cross.css?v=20261108-2">
+    <link rel="stylesheet" href="../css/spreads/relationship.css?v=20261108-2">
+    <link rel="stylesheet" href="../css/spreads/hexagram.css?v=20261108-2">
+    <link rel="stylesheet" href="../css/spreads/two-choices.css?v=20261108-2">
+    <link rel="stylesheet" href="../css/spreads/zodiac.css?v=20261108-2">
+    <link rel="stylesheet" href="../css/ui-system.css?v=20261108-10">
+</head>
+<body>
+    <div class="page-container result-page-container">
+        <div class="tarot-card tarot-card-result">
+            <div class="back-link">
+                <a href="spread.html">← 返回牌阵选择</a>
+            </div>
+            <h1 class="page-title result-title" id="resultTitle">牌 阵 解 读</h1>
+            <p class="subtitle" id="resultSubtitle"></p>
+
+            <div class="result-question-badge hidden" id="resultQuestionBadge"></div>
+
+            <div class="result-layout-stage" id="resultLayoutStage">
+            </div>
+
+            <div class="result-actions-top">
+                <button class="btn btn-pink" id="resultRedrawBtn">重新抽取</button>
+                <button class="btn btn-save" id="resultSaveBtn">保存记录</button>
+                <button class="btn btn-ai" id="resultAiBtn">AI 深度解读</button>
+                <button class="btn btn-share" id="resultShareBtn">分享结果</button>
+            </div>
+
+            <div class="interpretation-container" id="interpretationContainer">
+            </div>
+
+            <div id="aiResultContainer"></div>
+        </div>
+    </div>
+
+    <div class="card-detail-overlay" id="cardDetailOverlay"></div>
+
+    <script src="../js/ai/knowledge.js?v=20261114-ai1"></script>
+    <script src="../js/ai/analysis.js?v=20261114-ai1"></script>
+    <script src="../js/ai/prompt.js?v=20261114-ai1"></script>
+    <script src="../js/ai/session.js?v=20261114-ai1"></script>
+    <script src="../js/api.js?v=20261115-auth1"></script>
+    <script src="../script.js?v=20261115-nokey2"></script>
+    <script>
+    (function () {
+        'use strict';
+
+        function uiIcon(name) {
+            return window.TarotUI && window.TarotUI.icon ? window.TarotUI.icon(name) : '';
+        }
+
+        function setIconText(element, iconName, text) {
+            if (!element) return;
+            element.innerHTML = uiIcon(iconName);
+            element.appendChild(document.createTextNode(text || ''));
+        }
+
+        var ResultPage = {
+            result: null,
+
+            init: function () {
+                var raw = sessionStorage.getItem('tarot_spread_result');
+                if (!raw) {
+                    this.showError('未找到抽牌结果，请返回牌阵页面重新抽取。');
+                    return;
+                }
+
+                try {
+                    this.result = JSON.parse(raw);
+                } catch (e) {
+                    this.showError('数据解析失败，请返回牌阵页面重新抽取。');
+                    return;
+                }
+
+                if (!this.result || !this.result.cards || this.result.cards.length === 0) {
+                    this.showError('抽牌结果为空，请返回牌阵页面重新抽取。');
+                    return;
+                }
+
+                if (window.ImagePreloader && window.ImagePreloader.preloadAll) {
+                    window.ImagePreloader.preloadAll();
+                }
+
+                this.render();
+            },
+
+            showError: function (msg) {
+                var stage = document.getElementById('resultLayoutStage');
+                if (stage) {
+                    stage.innerHTML = '<div class="result-error">' +
+                        '<p>' + uiIcon('warning') + '<span>' + msg + '</span></p>' +
+                        '<a href="spread.html" class="btn btn-pink" style="display:inline-block;margin-top:16px;text-decoration:none;">返回牌阵页面</a>' +
+                    '</div>';
+                }
+
+                [
+                    document.querySelector('.result-actions-top'),
+                    document.getElementById('interpretationContainer'),
+                    document.getElementById('aiResultContainer')
+                ].forEach(function (element) {
+                    if (element) element.classList.add('hidden');
+                });
+            },
+
+            render: function () {
+                var r = this.result;
+                setIconText(document.getElementById('resultTitle'), 'spread', r.spreadName || '牌阵解读');
+                document.getElementById('resultSubtitle').textContent =
+                    r.question ? '问：「' + r.question + '」' : r.spreadDef.description;
+
+                if (r.question) {
+                    var badge = document.getElementById('resultQuestionBadge');
+                    setIconText(badge, 'chat', r.question);
+                    badge.classList.remove('hidden');
+                }
+
+                this.renderCardLayout();
+                this.renderInterpretation();
+                this.bindEvents();
+            },
+
+            renderCardLayout: function () {
+                var stage = document.getElementById('resultLayoutStage');
+                var r = this.result;
+                var layoutType = r.spreadDef.layoutType;
+                var cards = r.cards;
+                var positions = r.spreadDef.positions;
+
+                var html = '<div class="result-card-grid result-layout-' + layoutType +
+                    ' result-spread-' + r.spreadId + '">';
+
+                cards.forEach(function (item, i) {
+                    var pos = positions[i];
+                    var card = item.card;
+                    var uri = '';
+                    try {
+                        uri = (window.ImagePreloader && window.ImagePreloader.getUri)
+                            ? window.ImagePreloader.getUri(card) : '';
+                    } catch (e) {
+                        uri = '';
+                    }
+                    var revClass = item.orientation === '逆位' ? ' reversed' : '';
+                    var isCenter = pos && pos.layer === 'outcome';
+
+                    html += '<div class="result-card-slot' + (isCenter ? ' result-card-center' : '') +
+                        '" data-index="' + i + '">' +
+                        '<div class="result-card' + revClass + '" onclick="ResultPage.openDetail(' + i + ')" ' +
+                        'role="button" tabindex="0" aria-label="查看' + card.name + '详细解读">' +
+                            '<div class="result-card-img">' +
+                                (uri ? '<img src="' + uri + '" alt="' + card.name + '" class="card-face-img" ' +
+                                 'onerror="ImagePreloader.fallbackToSvg(this, ' + card.id + ')" />' :
+                                 '<span class="card-placeholder-lg" aria-hidden="true"></span>') +
+                            '</div>' +
+                            '<div class="result-card-info">' +
+                                '<span class="result-card-name">' + card.name + '</span>' +
+                                '<span class="result-card-orient ' + (item.orientation === '逆位' ? 'rev' : 'up') + '">' +
+                                    (item.orientation === '逆位' ? '▼' : '▲') + '</span>' +
+                            '</div>' +
+                        '</div>' +
+                        '<div class="result-position-label">' +
+                            '<span class="result-pos-num">' + (i + 1) + '</span>' +
+                            '<span class="result-pos-name">' + pos.name + '</span>' +
+                        '</div>' +
+                    '</div>';
+                });
+
+                html += '</div>';
+                stage.innerHTML = html;
+            },
+
+            renderInterpretation: function () {
+                var container = document.getElementById('interpretationContainer');
+                var interp = this.result.interpretation;
+                if (!interp) return;
+
+                var entries = this.result.cards.map(function (item, index) {
+                    var position = this.result.spreadDef.positions[index];
+                    return {
+                        card: item.card,
+                        orientation: item.orientation,
+                        position: position ? position.name : '',
+                        positionDesc: position ? position.description : ''
+                    };
+                }, this);
+                var summary = window.ReadingSummary.build(entries, {
+                    core: interp.overall,
+                    actions: [interp.themedAdvice],
+                    question: this.result.question
+                });
+
+                container.innerHTML = window.ReadingSummary.render(summary);
+            },
+
+            openDetail: function (index) {
+                var r = this.result;
+                if (!r || !r.cards[index]) return;
+                var item = r.cards[index];
+                var pos = r.spreadDef.positions[index];
+                var card = item.card;
+                var meaning = item.orientation === '正位' ? card.meaning : card.reverse;
+                var uri = '';
+                try {
+                    uri = (window.ImagePreloader && window.ImagePreloader.getUri)
+                        ? window.ImagePreloader.getUri(card) : '';
+                } catch (e) {
+                    uri = '';
+                }
+
+                var overlay = document.getElementById('cardDetailOverlay');
+                overlay.innerHTML =
+                    '<div class="card-detail-modal">' +
+                        '<button class="card-detail-close" aria-label="关闭" onclick="TarotModal.close(document.getElementById(\'cardDetailOverlay\'))">&times;</button>' +
+                        '<div class="card-detail-img' + (item.orientation === '逆位' ? ' reversed' : '') + '">' +
+                            (uri ? '<img src="' + uri + '" alt="' + card.name + '" class="card-face-img" ' +
+                             'onerror="ImagePreloader.fallbackToSvg(this, ' + card.id + ')" />' :
+                             '<span class="card-placeholder" aria-hidden="true"></span>') +
+                        '</div>' +
+                        '<div class="card-detail-info">' +
+                            '<h3>' + card.name + ' <span class="' + (item.orientation === '逆位' ? 'reversed' : 'upright') + '">' +
+                                item.orientation + '</span></h3>' +
+                            '<p class="card-detail-pos">位置：' + pos.name + ' — ' + pos.description + '</p>' +
+                            '<p class="card-detail-meaning">「' + meaning + '」</p>' +
+                            '<p class="card-detail-advice">指引：' + card.advice + '</p>' +
+                        '</div>' +
+                    '</div>';
+                window.TarotModal.open(overlay);
+            },
+
+            bindEvents: function () {
+                var self = this;
+                var redrawBtn = document.getElementById('resultRedrawBtn');
+                var saveBtn = document.getElementById('resultSaveBtn');
+                var aiBtn = document.getElementById('resultAiBtn');
+                var shareBtn = document.getElementById('resultShareBtn');
+                var overlay = document.getElementById('cardDetailOverlay');
+                var resultCards = document.querySelectorAll('.result-card');
+
+                if (redrawBtn) {
+                    redrawBtn.onclick = function () {
+                        sessionStorage.removeItem('tarot_spread_result');
+                        window.location.href = 'spread.html';
+                    };
+                }
+
+                if (saveBtn) {
+                    saveBtn.onclick = function () {
+                        self.saveToHistory();
+                    };
+                }
+
+                if (aiBtn) {
+                    aiBtn.onclick = function () {
+                        self.triggerAiAnalysis();
+                    };
+                }
+
+                if (shareBtn) {
+                    shareBtn.onclick = function () {
+                        var cards = self.result.cards.map(function (item, index) {
+                            var position = self.result.spreadDef.positions[index];
+                            return {
+                                card: item.card,
+                                orientation: item.orientation,
+                                position: position ? position.name : ''
+                            };
+                        });
+                        if (window.downloadShareCard) {
+                            window.downloadShareCard({
+                                date: self.result.timestamp,
+                                question: self.result.question || '',
+                                cards: cards
+                            });
+                        }
+                    };
+                }
+
+                if (overlay) {
+                    overlay.onclick = function (e) {
+                        if (e.target === overlay) window.TarotModal.close(overlay);
+                    };
+                }
+
+                resultCards.forEach(function (card, index) {
+                    card.addEventListener('keydown', function (event) {
+                        if (event.key !== 'Enter' && event.key !== ' ') return;
+                        event.preventDefault();
+                        self.openDetail(index);
+                    });
+                });
+            },
+
+            triggerAiAnalysis: function () {
+                var r = this.result;
+                if (!r || !r.cards) return;
+
+                var positions = (r.spreadDef && r.spreadDef.positions) || [];
+                var readingCards = r.cards.map(function (item, i) {
+                    var pos = positions[i];
+                    return {
+                        card: item.card,
+                        orientation: item.orientation,
+                        position: pos ? pos.name : ('第' + (i + 1) + '张'),
+                        positionDesc: pos ? pos.description : '',
+                        layer: pos ? (pos.layer || '') : ''
+                    };
+                });
+                var cards = readingCards.map(function (entry) {
+                    var c = entry.card;
+                    return {
+                        card: c,
+                        id: c.id,
+                        name: c.name,
+                        type: c.type || 'major',
+                        suit: c.suit || '',
+                        number: c.number || 0,
+                        orientation: entry.orientation,
+                        meaning: entry.orientation === '逆位' ? c.reverse : c.meaning,
+                        element: c.element || '',
+                        planet: c.planet || '',
+                        position: entry.position,
+                        positionDesc: entry.positionDesc,
+                        layer: entry.layer
+                    };
+                });
+                var reading = {
+                    spreadId: r.spreadId,
+                    spreadName: r.spreadName,
+                    question: r.question || '',
+                    layoutType: (r.spreadDef && (r.spreadDef.layoutType || r.spreadDef.layout)) || '',
+                    historyId: r.id,
+                    cards: readingCards
+                };
+
+                window.AIAnalyzer.trigger(cards, 'spread', 'aiResultContainer', '', {
+                    reading: reading,
+                    question: reading.question,
+                    historyId: r.id
+                });
+            },
+
+            saveToHistory: function () {
+                var r = this.result;
+                var record = {
+                    id: r.id,
+                    date: r.timestamp,
+                    type: 'spread',
+                    spreadId: r.spreadId,
+                    spreadName: r.spreadName,
+                    question: r.question,
+                    cards: r.cards.map(function (item, i) {
+                        var pos = r.spreadDef.positions[i];
+                        return {
+                            position: pos ? pos.name : '',
+                            cardName: item.card.name,
+                            orientation: item.orientation,
+                            meaning: item.orientation === '正位' ? item.card.meaning : item.card.reverse
+                        };
+                    }),
+                    interpretation: r.interpretation
+                };
+
+                var aiRecord = window.AIAnalyzer && window.AIAnalyzer.getAiRecord
+                    ? window.AIAnalyzer.getAiRecord(r.id)
+                    : null;
+                if (aiRecord) {
+                    record.aiReading = aiRecord.aiReading || '';
+                    record.aiVerdict = aiRecord.aiVerdict || '';
+                    record.aiSessionId = aiRecord.aiSessionId || '';
+                    record.aiUpdatedAt = aiRecord.aiUpdatedAt || '';
+                    record.aiFollowups = aiRecord.aiFollowups || [];
+                }
+
+                if (window.HistoryStore && window.HistoryStore.add) {
+                    window.HistoryStore.add(record);
+                }
+
+                var saveBtn = document.getElementById('resultSaveBtn');
+                if (saveBtn) {
+                    saveBtn.textContent = '已保存';
+                    saveBtn.disabled = true;
+                    setTimeout(function () {
+                        saveBtn.textContent = '保存记录';
+                        saveBtn.disabled = false;
+                    }, 2000);
+                }
+            }
+        };
+
+        window.ResultPage = ResultPage;
+
+        document.addEventListener('DOMContentLoaded', function () {
+            ResultPage.init();
+        });
+    })();
+    </script>
+</body>
+</html>
+

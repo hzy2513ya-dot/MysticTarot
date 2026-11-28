@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head><meta charset="UTF-8"><title>Export spreads</title></head>
+<body>
+<pre id="spreadData">pending</pre>
+<script src="../tarot/js/spreads/base.js"></script>
+<script src="../tarot/js/spreads/three-card.js"></script>
+<script src="../tarot/js/spreads/celtic-cross.js"></script>
+<script src="../tarot/js/spreads/hexagram.js"></script>
+<script src="../tarot/js/spreads/relationship.js"></script>
+<script src="../tarot/js/spreads/two-choices.js"></script>
+<script src="../tarot/js/spreads/zodiac.js"></script>
+<script>
+(function () {
+  var all = window.TarotSpreads.getAll().map(function (s) {
+    return {
+      id: s.id,
+      name: s.name,
+      en: s.en || '',
+      category: s.category || '',
+      cardCount: s.cardCount || (s.positions ? s.positions.length : 0),
+      layoutType: s.layoutType || s.layout || '',
+      description: s.description || '',
+      positions: (s.positions || []).map(function (p) {
+        return {
+          key: p.key || '',
+          name: p.name || '',
+          description: p.description || '',
+          layer: p.layer || '',
+          x: p.x,
+          y: p.y
+        };
+      })
+    };
+  });
+  document.getElementById('spreadData').textContent = JSON.stringify(all);
+})();
+</script>
+</body>
+</html>

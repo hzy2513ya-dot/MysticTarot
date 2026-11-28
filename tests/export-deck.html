@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <title>Export canonical tarot deck</title>
+</head>
+<body>
+  <pre id="deckData">pending</pre>
+  <script src="../tarot/script.js"></script>
+  <script src="../tarot/js/ai/knowledge.js"></script>
+  <script>
+    (function () {
+      var deck = window.getFullDeck();
+      var knowledge = window.TarotKnowledge;
+      var out = deck.map(function (card) {
+        var k = knowledge && knowledge.getCard ? knowledge.getCard(card.id) : null;
+        return {
+          id: card.id,
+          name: card.name,
+          type: card.type || 'major',
+          suit: card.suit || '',
+          suitName: card.suitName || '',
+          number: card.number || 0,
+          roman: card.roman || '',
+          label: card.label || '',
+          element: card.element || '',
+          planet: card.planet || '',
+          meaning: card.meaning || '',
+          reverse: card.reverse || '',
+          advice: card.advice || '',
+          keywords: k ? k.keywords : [],
+          love: k ? k.love : '',
+          career: k ? k.career : '',
+          social: k ? k.social : '',
+          inner: k ? k.inner : '',
+          strength: k ? k.strength : '',
+          block: k ? k.block : '',
+          symbols: k ? k.symbols : []
+        };
+      });
+      document.getElementById('deckData').textContent = JSON.stringify(out);
+    })();
+  </script>
+</body>
+</html>

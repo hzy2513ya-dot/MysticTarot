@@ -1,0 +1,239 @@
+﻿<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="robots" content="noindex,nofollow">
+  <title>Mystic Tarot · 管理后台</title>
+  <link rel="stylesheet" href="/admin/admin.css">
+</head>
+<body>
+  <div class="shell">
+    <aside class="sidebar">
+      <div class="brand">
+        <span>Mystic Tarot</span>
+        <strong>运营后台</strong>
+      </div>
+      <nav class="nav" id="nav">
+        <button type="button" data-view="dashboard" class="active">仪表盘</button>
+        <button type="button" data-view="users">用户管理</button>
+        <button type="button" data-view="readings">占卜记录</button>
+        <button type="button" data-view="usage">AI 使用统计</button>
+        <button type="button" data-view="audit">操作审计</button>
+        <button type="button" data-view="system">系统状态</button>
+      </nav>
+      <div class="sidebar-foot">
+        <div id="sideAdmin">管理员</div>
+        <div style="margin-top:4px;">仅限授权人员使用</div>
+      </div>
+    </aside>
+
+    <div class="main">
+      <header class="topbar">
+        <h2 id="pageTitle">仪表盘</h2>
+        <div class="who">
+          <span id="topAdmin">—</span>
+          <button type="button" class="btn ghost" id="logoutBtn">退出登录</button>
+        </div>
+      </header>
+
+      <main class="content">
+        <section id="view-dashboard">
+          <div class="page-head">
+            <div>
+              <h3>运营概览</h3>
+              <p>数据来自 SQLite 实际记录；成本为按配置定价计算的估算值，不是 DeepSeek 账单。</p>
+            </div>
+            <span class="muted" id="dashboardTime"></span>
+          </div>
+          <div class="grid stats" id="dashStats"></div>
+          <div class="panel-grid" style="margin-top:14px;">
+            <div class="panel">
+              <h4>最近 7 天注册趋势</h4>
+              <div class="bars" id="userTrend"></div>
+            </div>
+            <div class="panel">
+              <h4>最近 7 天占卜趋势</h4>
+              <div class="bars" id="readingTrend"></div>
+            </div>
+          </div>
+          <div class="panel-grid" style="margin-top:14px;">
+            <div class="panel">
+              <h4>牌阵使用分布</h4>
+              <div class="chart-list" id="spreadChart"></div>
+            </div>
+            <div class="panel">
+              <h4>AI 用量与成本</h4>
+              <div id="aiSummary"></div>
+            </div>
+          </div>
+          <div class="panel" style="margin-top:14px;">
+            <h4>最近 7 天 AI 请求趋势</h4>
+            <div class="bars" id="aiTrend"></div>
+            <div class="legend">
+              <span><i class="dot" style="background:var(--accent)"></i>请求数</span>
+              <span><i class="dot" style="background:var(--red)"></i>失败数</span>
+            </div>
+          </div>
+        </section>
+
+        <section id="view-users" class="hidden">
+          <div class="page-head">
+            <div><h3>用户管理</h3><p>支持搜索、筛选、查看详情、禁用、恢复与删除。</p></div>
+          </div>
+          <form class="toolbar" id="userFilters">
+            <input class="input grow" id="userQ" placeholder="搜索邮箱或用户 ID" maxlength="120">
+            <select class="select" id="userAccountType">
+              <option value="">全部类型</option>
+              <option value="registered">注册用户</option>
+              <option value="guest">游客</option>
+            </select>
+            <select class="select" id="userRole">
+              <option value="">全部角色</option>
+              <option value="user">普通用户</option>
+              <option value="admin">管理员</option>
+            </select>
+            <select class="select" id="userStatus">
+              <option value="">全部状态</option>
+              <option value="active">正常</option>
+              <option value="disabled">已禁用</option>
+            </select>
+            <select class="select" id="userSort">
+              <option value="newest">注册时间新→旧</option>
+              <option value="oldest">注册时间旧→新</option>
+            </select>
+            <button class="btn primary" type="submit">查询</button>
+            <button class="btn" type="button" id="userReset">重置</button>
+          </form>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>用户</th><th>类型 / 角色</th><th>状态</th><th>注册时间</th><th>最近活跃</th><th>占卜</th><th>AI</th><th>操作</th></tr></thead>
+              <tbody id="usersBody"><tr><td colspan="8" class="loading">加载中…</td></tr></tbody>
+            </table>
+          </div>
+          <div class="pager">
+            <span id="usersPageInfo">—</span>
+            <button class="btn" type="button" id="usersPrev">上一页</button>
+            <button class="btn" type="button" id="usersNext">下一页</button>
+          </div>
+        </section>
+
+        <section id="view-readings" class="hidden">
+          <div class="page-head">
+            <div><h3>占卜记录</h3><p>查看问题、牌面、牌位与 AI 会话；删除操作使用软删除。</p></div>
+          </div>
+          <form class="toolbar" id="readingFilters">
+            <input class="input grow" id="readingQ" placeholder="搜索问题或用户邮箱" maxlength="200">
+            <select class="select" id="readingSpread"><option value="">全部牌阵</option></select>
+            <select class="select" id="readingKind">
+              <option value="">全部类型</option>
+              <option value="single">单牌</option>
+              <option value="multi">多牌</option>
+              <option value="spread">牌阵</option>
+              <option value="daily">每日一抽</option>
+            </select>
+            <input class="input" id="readingFrom" type="date" title="开始日期">
+            <input class="input" id="readingTo" type="date" title="结束日期">
+            <label class="muted nowrap"><input type="checkbox" id="readingDeleted"> 含已删除</label>
+            <button class="btn primary" type="submit">查询</button>
+            <button class="btn" type="button" id="readingReset">重置</button>
+          </form>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>时间</th><th>用户</th><th>类型 / 牌阵</th><th>问题</th><th>牌数</th><th>AI</th><th>状态</th><th>操作</th></tr></thead>
+              <tbody id="readingsBody"><tr><td colspan="8" class="loading">加载中…</td></tr></tbody>
+            </table>
+          </div>
+          <div class="pager">
+            <span id="readingsPageInfo">—</span>
+            <button class="btn" type="button" id="readingsPrev">上一页</button>
+            <button class="btn" type="button" id="readingsNext">下一页</button>
+          </div>
+        </section>
+
+        <section id="view-usage" class="hidden">
+          <div class="page-head">
+            <div><h3>AI 使用统计</h3><p>请求按 request_id 去重；Token 与耗时来自 usage 记录；成本为配置定价估算。</p></div>
+          </div>
+          <form class="toolbar" id="usageFilters">
+            <input class="input" id="usageUserId" placeholder="用户 ID" maxlength="64">
+            <select class="select" id="usageModel"><option value="">全部模型</option></select>
+            <select class="select" id="usageStatus">
+              <option value="">全部状态</option>
+              <option value="success">成功</option>
+              <option value="error">失败</option>
+              <option value="cancelled">已取消</option>
+            </select>
+            <input class="input" id="usageFrom" type="date">
+            <input class="input" id="usageTo" type="date">
+            <button class="btn primary" type="submit">查询</button>
+            <button class="btn" type="button" id="usageReset">重置</button>
+          </form>
+          <div class="grid stats" id="usageStats" style="margin-bottom:14px;"></div>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>时间</th><th>用户</th><th>模型</th><th>状态</th><th>Prompt</th><th>Completion</th><th>Total</th><th>耗时</th><th>估算成本</th><th>错误</th></tr></thead>
+              <tbody id="usageBody"><tr><td colspan="10" class="loading">加载中…</td></tr></tbody>
+            </table>
+          </div>
+          <div class="pager">
+            <span id="usagePageInfo">—</span>
+            <button class="btn" type="button" id="usagePrev">上一页</button>
+            <button class="btn" type="button" id="usageNext">下一页</button>
+          </div>
+        </section>
+
+        <section id="view-audit" class="hidden">
+          <div class="page-head">
+            <div><h3>操作审计</h3><p>管理员登录、登出、用户与记录变更均会留痕；审计记录不可修改或删除。</p></div>
+          </div>
+          <form class="toolbar" id="auditFilters">
+            <input class="input" id="auditAction" placeholder="动作，如 user.disable" maxlength="80">
+            <input class="input" id="auditTargetType" placeholder="对象类型，如 user" maxlength="40">
+            <select class="select" id="auditResult">
+              <option value="">全部结果</option>
+              <option value="success">成功</option>
+              <option value="failure">失败</option>
+            </select>
+            <button class="btn primary" type="submit">查询</button>
+            <button class="btn" type="button" id="auditReset">重置</button>
+          </form>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>时间</th><th>管理员</th><th>动作</th><th>对象</th><th>结果</th><th>IP</th><th>摘要</th></tr></thead>
+              <tbody id="auditBody"><tr><td colspan="7" class="loading">加载中…</td></tr></tbody>
+            </table>
+          </div>
+          <div class="pager">
+            <span id="auditPageInfo">—</span>
+            <button class="btn" type="button" id="auditPrev">上一页</button>
+            <button class="btn" type="button" id="auditNext">下一页</button>
+          </div>
+        </section>
+
+        <section id="view-system" class="hidden">
+          <div class="page-head">
+            <div><h3>系统状态</h3><p>只展示运行所需的最小信息，不返回环境变量、密钥或内部路径。</p></div>
+          </div>
+          <div class="panel"><div class="system-list" id="systemBody"><div class="loading">加载中…</div></div></div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <div class="modal-backdrop hidden" id="modalBackdrop">
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+      <div class="modal-head">
+        <h3 id="modalTitle">详情</h3>
+        <button class="btn" type="button" id="modalClose">关闭</button>
+      </div>
+      <div class="modal-body" id="modalBody"></div>
+    </div>
+  </div>
+
+  <div class="toast hidden" id="toast" role="status"></div>
+
+  <script src="/admin/admin.js?v=20261115-admin2"></script>
+</body>
+</html>
+

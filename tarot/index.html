@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Mystic Tarot | 神秘塔罗</title>
+    <link rel="icon" type="image/svg+xml" href="favicon.svg">
+    <link rel="stylesheet" href="style.css?v=20261115-auth1">
+    <link rel="stylesheet" href="css/ui-system.css?v=20261115-auth1">
+    <link rel="stylesheet" href="css/auth.css?v=20261115-auth1">
+    <script src="js/auth-guard.js?v=20261115-auth1"></script>
+</head>
+<body>
+       <!-- 动态星空背景 -->
+<div class="starry-bg" id="starryBg">
+</div>
+
+    <div class="home-container">
+        <nav class="home-nav">
+            <div class="nav-brand">
+                <span class="nav-logo" aria-hidden="true">
+                    <svg class="ui-icon" viewBox="0 0 24 24">
+                        <path d="M3.5 12s3.1-5 8.5-5 8.5 5 8.5 5-3.1 5-8.5 5-8.5-5-8.5-5Z"></path>
+                        <circle cx="12" cy="12" r="2.4"></circle>
+                    </svg>
+                </span>
+                <span class="nav-title">Mystic Tarot</span>
+            </div>
+            <div class="nav-links">
+                <a href="pages/spread.html" class="nav-link">牌阵占卜</a>
+                <a href="pages/history.html" class="nav-link">占卜记录</a>
+            </div>
+        </nav>
+
+        <div class="hero-section">
+            <div class="hero-badge">灵性指引平台</div>
+            <h1 class="hero-title">命 运 之 门</h1>
+            <p class="hero-subtitle">星辰揭示命运轨迹，卡牌低语古老奥秘</p>
+            <div class="hero-decorations">
+                <span class="hero-star" aria-hidden="true"></span>
+                <span class="hero-star" aria-hidden="true"></span>
+                <span class="hero-star" aria-hidden="true"></span>
+            </div>
+        </div>
+
+        <div class="cards-grid">
+            <div class="feature-card" data-url="pages/draw.html" role="button" tabindex="0">
+                <div class="card-glow"></div>
+                <div class="card-icon-wrap">
+                    <span class="card-icon" aria-hidden="true">
+                        <svg class="ui-icon" viewBox="0 0 24 24">
+                            <rect x="6.5" y="3.5" width="11" height="16" rx="2"></rect>
+                            <path d="m12 7.5 1.4 2.8 3.1.5-2.2 2.2.5 3.1-2.8-1.5-2.8 1.5.5-3.1-2.2-2.2 3.1-.5L12 7.5Z"></path>
+                        </svg>
+                    </span>
+                </div>
+                <h2 class="card-title card-title-accent">单牌占卜</h2>
+                <p class="card-desc">从牌堆中亲手选出属于你的那张牌，让塔罗的智慧为你揭示当下的指引</p>
+                <div class="card-footer">
+                    <span class="card-btn card-btn-accent">开始抽牌 →</span>
+                </div>
+            </div>
+
+            <div class="feature-card" data-url="pages/spread.html" role="button" tabindex="0">
+                <div class="card-glow"></div>
+                <div class="card-icon-wrap">
+                    <span class="card-icon" aria-hidden="true">
+                        <svg class="ui-icon" viewBox="0 0 24 24">
+                            <circle cx="12" cy="5" r="2"></circle>
+                            <circle cx="6" cy="17" r="2"></circle>
+                            <circle cx="18" cy="17" r="2"></circle>
+                            <path d="m11 6.7-3.8 8.5M13 6.7l3.8 8.5M8 17h8"></path>
+                        </svg>
+                    </span>
+                </div>
+                <h2 class="card-title card-title-accent">牌阵占卜</h2>
+                <p class="card-desc">选择经典牌阵，多维度深度解读你的命运与困惑</p>
+                <div class="card-footer">
+                    <span class="card-btn card-btn-accent">选择牌阵 →</span>
+                </div>
+            </div>
+
+            <div class="feature-card" data-url="pages/history.html" role="button" tabindex="0">
+                <div class="card-glow"></div>
+                <div class="card-icon-wrap">
+                    <span class="card-icon" aria-hidden="true">
+                        <svg class="ui-icon" viewBox="0 0 24 24">
+                            <circle cx="12" cy="12" r="8"></circle>
+                            <path d="M12 7.5V12l3 2"></path>
+                        </svg>
+                    </span>
+                </div>
+                <h2 class="card-title card-title-accent">你的旅程</h2>
+                <p class="card-desc">回顾过往的抽牌记录与解读，见证内心成长的每一步</p>
+                <div class="card-footer">
+                    <span class="card-btn card-btn-accent">查看记录 →</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- 月相运势 -->
+        <div class="moon-phase-section" id="moonPhaseSection">
+            <div class="moon-phase-inner">
+                <span class="moon-phase-icon" id="moonPhaseIcon" aria-hidden="true"></span>
+                <div class="moon-phase-info">
+                    <h3 id="moonPhaseName">满月</h3>
+                    <p id="moonPhaseDesc">能量充沛，适合完成和释放</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- 每日一抽 -->
+        <div class="daily-section">
+            <div class="daily-header">
+                <span class="daily-icon" aria-hidden="true">
+                    <svg class="ui-icon" viewBox="0 0 24 24">
+                        <circle cx="12" cy="12" r="3.5"></circle>
+                        <path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M18.7 5.3l-1.4 1.4M6.7 17.3l-1.4 1.4"></path>
+                    </svg>
+                </span>
+                <h2>今日运势</h2>
+                <span class="daily-date" id="dailyDate"></span>
+            </div>
+            <div class="daily-card" id="dailyDraw">
+                <div class="daily-loading">命运之轮正在转动...</div>
+            </div>
+        </div>
+
+        <footer class="home-footer">
+            <p>以星为引，以牌为镜 · Mystic Tarot · v1.9</p>
+        </footer>
+    </div>
+
+    <script src="js/api.js?v=20261115-auth1"></script>
+    <script src="script.js?v=20261115-nokey2"></script>
+    
+    <!-- 动态星空脚本 -->
+    <script>
+    (function() {
+        var bg = document.getElementById('starryBg');
+        if (!bg) return;
+
+        // 生成闪烁的星星
+        function createStars() {
+            var starCount = 180;
+            for (var i = 0; i < starCount; i++) {
+                var star = document.createElement('div');
+                star.className = 'star';
+                
+                var size = Math.random() * 2.5 + 0.5;
+                star.style.width = size + 'px';
+                star.style.height = size + 'px';
+                
+                star.style.left = Math.random() * 100 + '%';
+                star.style.top = Math.random() * 100 + '%';
+                
+                star.style.animationDelay = Math.random() * 6 + 's';
+                star.style.animationDuration = (Math.random() * 2 + 1.5) + 's';
+                
+                bg.appendChild(star);
+            }
+        }
+
+        // 生成流星
+        function createShootingStars() {
+            var colors = ['', 'gold', 'warm'];
+            for (var i = 0; i < 8; i++) {
+                var star = document.createElement('div');
+                star.className = 'shooting-star ' + colors[i % colors.length];
+                
+                star.style.left = (Math.random() * 60 + 20) + '%';
+                star.style.top = (Math.random() * 40 + 5) + '%';
+                
+                star.style.animationDelay = (Math.random() * 8 + i * 1.5) + 's';
+                star.style.animationDuration = (Math.random() * 1.5 + 2.5) + 's';
+                
+                bg.appendChild(star);
+            }
+        }
+        
+        // 添加星云
+        function addNebula() {
+            var nebula1 = document.createElement('div');
+            nebula1.className = 'nebula nebula-1';
+            bg.appendChild(nebula1);
+            
+            var nebula2 = document.createElement('div');
+            nebula2.className = 'nebula nebula-2';
+            bg.appendChild(nebula2);
+        }
+
+        createStars();
+        createShootingStars();
+        addNebula();
+    })();
+    </script>
+</body>
+</html>
+

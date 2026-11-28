@@ -1,0 +1,245 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <title>Tarot AI Integration Tests</title>
+    <style>
+        body { background: #111; color: #eee; font: 14px/1.6 Consolas, monospace; padding: 20px; }
+        pre { white-space: pre-wrap; }
+    </style>
+</head>
+<body>
+<pre id="result">RUNNING</pre>
+<div id="aiResultContainer"></div>
+
+<script src="../tarot/js/ai/knowledge.js"></script>
+<script src="../tarot/js/ai/analysis.js"></script>
+<script src="../tarot/js/ai/prompt.js"></script>
+<script src="../tarot/js/ai/session.js"></script>
+<script src="../tarot/js/spreads/base.js"></script>
+<script src="../tarot/js/spreads/three-card.js"></script>
+<script src="../tarot/js/spreads/celtic-cross.js"></script>
+<script src="../tarot/js/spreads/hexagram.js"></script>
+<script src="../tarot/js/spreads/relationship.js"></script>
+<script src="../tarot/js/spreads/two-choices.js"></script>
+<script src="../tarot/js/spreads/zodiac.js"></script>
+<script src="../tarot/script.js"></script>
+
+<script>
+(function () {
+    'use strict';
+
+    var pass = 0;
+    var fail = 0;
+    var failures = [];
+
+    function assert(condition, message) {
+        if (condition) pass++;
+        else { fail++; failures.push('FAIL: ' + message); }
+    }
+
+    function assertIncludes(text, needle, message) {
+        assert(String(text).indexOf(needle) !== -1, message + ' (missing=' + needle + ')');
+    }
+
+    function finish() {
+        var failed = failures.length ? '\n' + failures.join('\n') : '';
+        document.getElementById('result').textContent =
+            'PASS=' + pass + ';FAIL=' + fail + failed;
+        document.title = fail ? 'FAIL' : 'PASS';
+    }
+
+    var requests = [];
+    var failMode = '';
+
+    function sseResponse(text, usage) {
+        var encoder = new TextEncoder();
+        var sent = false;
+        return {
+            status: 200,
+            ok: true,
+            body: {
+                getReader: function () {
+                    return {
+                        read: function () {
+                            if (sent) return Promise.resolve({ done: true });
+                            sent = true;
+                            var payload = 'data: ' + JSON.stringify({
+                                choices: [{ delta: { content: text } }],
+                                usage: usage || { prompt_tokens: 100, completion_tokens: 50, total_tokens: 150 }
+                            }) + '\n\ndata: [DONE]\n\n';
+                            return Promise.resolve({
+                                done: false,
+                                value: encoder.encode(payload)
+                            });
+                        }
+                    };
+                }
+            }
+        };
+    }
+
+    function response401() {
+        return {
+            status: 401,
+            ok: false,
+            text: function () { return Promise.resolve('{"error":{"message":"invalid key"}}'); }
+        };
+    }
+
+    window.fetch = function (url, options) {
+        var body = JSON.parse(options.body);
+        requests.push(body);
+        if (failMode === '401') return Promise.resolve(response401());
+        var count = requests.length;
+        var text = count === 1
+            ? '核心判断：这组牌显示关系仍有修复窗口，但前提是双方停止回避冲突。\n\n第一轮完整解读。'
+            : '追问回答：她目前更倾向于回避而不是新关系，但你的牌面无法证明具体某个人。';
+        return Promise.resolve(sseResponse(text));
+    };
+
+    var key = 'test-key';
+    window.AIAnalyzer.getKey = function () { return key; };
+    window.AIAnalyzer.setKey = function (value) { key = value; };
+
+    function buildReading(spreadId, ids, orientations, question) {
+        var def = window.TarotSpreads.get(spreadId);
+        var all = window.getFullDeck();
+        return {
+            id: 9001,
+            timestamp: '2026-11-14 18:00:00',
+            spreadId: spreadId,
+            spreadName: def ? def.name : '牌阵',
+            spreadDef: def,
+            question: question || '',
+            cards: ids.map(function (id, index) {
+                return { card: all[id], orientation: orientations[index] || '正位' };
+            })
+        };
+    }
+
+    var reading = buildReading('relationship', [0, 1, 2, 3, 4, 5, 6],
+        ['正位', '逆位', '正位', '逆位', '正位', '逆位', '正位'],
+        '我和前任还有机会复合吗？她是不是已经倾向于新人了？');
+
+    // 1) prompt 组装：牌位、牌名、类型、问题、固定牌面约束
+    var normalized = window.AIAnalyzer._normalizeReading(null, 'spread', { reading: reading });
+    var composed = window.AIAnalyzer._composeReadingPrompt(normalized, 'spread');
+    var userPrompt = composed.user;
+    assertIncludes(userPrompt, '本次只能使用以下 7 张牌', 'prompt locks 7 cards');
+    assertIncludes(userPrompt, '原问题：我和前任还有机会复合吗', 'prompt includes original question');
+    assertIncludes(userPrompt, reading.spreadDef.positions[0].name, 'prompt includes first position');
+    assertIncludes(userPrompt, reading.cards[0].card.name, 'prompt includes first card');
+    assertIncludes(userPrompt, '大阿卡纳', 'prompt includes major/minor structure');
+    assertIncludes(userPrompt, '牌间线索', 'prompt includes pair analysis');
+    assert(composed.depth === 'complex', 'complex question chooses complex depth');
+
+    var simpleReading = buildReading('three-card', [10, 11, 12], ['正位', '正位', '逆位'], '她还会想起我吗？');
+    var simpleComposed = window.AIAnalyzer._composeReadingPrompt(
+        window.AIAnalyzer._normalizeReading(null, 'spread', { reading: simpleReading }),
+        'spread'
+    );
+    assert(simpleComposed.depth === 'simple', 'simple question chooses simple depth');
+    assertIncludes(simpleComposed.user, '感情与亲密关系', 'simple love prompt routes to love domain');
+    assert(window.AIAnalyzer._paramsFor('simple').max_tokens === 700, 'simple max_tokens is 700');
+
+    var careerReading = buildReading('three-card', [13, 14, 15], ['正位', '逆位', '正位'], '未来三个月我的事业发展如何？');
+    var careerComposed = window.AIAnalyzer._composeReadingPrompt(
+        window.AIAnalyzer._normalizeReading(null, 'spread', { reading: careerReading }),
+        'spread'
+    );
+    assertIncludes(careerComposed.user, '事业、工作与学业', 'career prompt routes to career domain');
+    assertIncludes(careerComposed.user, '时间范围：三个月', 'career prompt keeps time horizon');
+
+    var seenIds = window.getFullDeck().map(function (card) { return card.id; });
+    assert(seenIds.length === 78, 'deck has 78 cards');
+    assert(new Set(seenIds).size === 78, 'deck has no duplicate physical cards');
+
+    // 2) 首轮流式 + 会话 + 历史回写
+    if (window.HistoryStore) {
+        window.HistoryStore.add({ id: 9001, date: '2026-11-14', type: 'spread', spreadId: 'relationship', spreadName: reading.spreadName, question: reading.question, cards: [] });
+    }
+
+    window.AIAnalyzer.trigger(null, 'spread', 'aiResultContainer', '', {
+        reading: reading,
+        question: reading.question,
+        historyId: 9001
+    });
+
+    var poll = 0;
+    var timer = setInterval(function () {
+        poll++;
+        if (!document.getElementById('aiFollowupInput') && poll < 80) return;
+        clearInterval(timer);
+
+        assert(requests.length >= 1, 'first request sent');
+        if (requests.length) {
+            var first = requests[0];
+            assert(first.stream === true, 'first request is streaming');
+            assert(first.model === 'deepseek-chat', 'model stays deepseek-chat');
+            assertIncludes(first.messages[1].content, '我和前任还有机会复合吗', 'request includes question');
+            assertIncludes(first.messages[1].content, reading.cards[0].card.name, 'request includes card');
+            assertIncludes(first.messages[1].content, '本次只能使用以下 7 张牌', 'request locks drawn cards');
+            assert(first.max_tokens === 1800, 'complex max_tokens is 1800');
+        }
+
+        var saved = window.TarotSession.load(window.AIAnalyzer._session.id);
+        assert(!!saved, 'session saved');
+        if (saved) {
+            assert(saved.turns.length === 2, 'session has user + assistant');
+            assert(saved.cards.length === 7, 'session stores 7 cards');
+            assert(saved.lastVerdict.indexOf('关系仍有修复窗口') !== -1, 'verdict extracted');
+        }
+
+        var record = window.HistoryStore.getAll().filter(function (item) { return String(item.id) === '9001'; })[0];
+        assert(!!record && !!record.aiReading, 'history record gets aiReading');
+
+        // 3) 追问：上下文、原牌面、session、历史追问
+        window.AIAnalyzer.askFollowup('她是不是已经喜欢别人了？', 'aiResultContainer');
+
+        var poll2 = 0;
+        var timer2 = setInterval(function () {
+            poll2++;
+            if (requests.length < 2 && poll2 < 80) return;
+            clearInterval(timer2);
+
+            assert(requests.length >= 2, 'followup request sent');
+            if (requests.length >= 2) {
+                var follow = requests[1];
+                assertIncludes(follow.messages[1].content, '她是不是已经喜欢别人了', 'followup prompt includes new question');
+                assertIncludes(follow.messages[1].content, '我和前任还有机会复合吗', 'followup keeps original question');
+                assertIncludes(follow.messages[1].content, '本次只能使用以下 7 张牌', 'followup locks same cards');
+                assert(follow.max_tokens === 900, 'followup max_tokens is 900');
+            }
+
+            var saved2 = window.TarotSession.load(window.AIAnalyzer._session.id);
+            assert(!!saved2 && saved2.turns.length === 4, 'session keeps 4 turns');
+            var record2 = window.HistoryStore.getAll().filter(function (item) { return String(item.id) === '9001'; })[0];
+            assert(!!record2 && Array.isArray(record2.aiFollowups) && record2.aiFollowups.length === 1, 'history stores one followup');
+
+            // 4) 401 回退本地解读并清 Key
+            failMode = '401';
+            var reading2 = buildReading('three-card', [7, 8, 9], ['正位', '逆位', '正位'], '未来三个月我的事业发展如何？');
+            window.AIAnalyzer.trigger(null, 'spread', 'aiResultContainer', '', {
+                reading: reading2,
+                question: reading2.question,
+                historyId: 9002
+            });
+
+            var poll3 = 0;
+            var timer3 = setInterval(function () {
+                poll3++;
+                var local = document.querySelector('#aiResultContainer .ai-local-reading');
+                if (!local && poll3 < 80) return;
+                clearInterval(timer3);
+                assert(!!local, '401 falls back to local reading');
+                assert(window.AIAnalyzer.getKey() === '', '401 clears api key');
+                assertIncludes(local ? local.textContent : '', 'API Key 已失效', '401 note explains key failure');
+                finish();
+            }, 50);
+        }, 50);
+    }, 50);
+})();
+</script>
+</body>
+</html>

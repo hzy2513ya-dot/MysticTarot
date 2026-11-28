@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Mystic Tarot | 历史记录</title>
+    <link rel="icon" type="image/svg+xml" href="../favicon.svg">
+    <link rel="stylesheet" href="../style.css?v=20261115-auth1">
+    <link rel="stylesheet" href="../css/ui-system.css?v=20261115-auth1">
+    <link rel="stylesheet" href="../css/auth.css?v=20261115-auth1">
+    <script src="../js/auth-guard.js?v=20261115-auth1"></script>
+</head>
+<body>
+    <div class="page-container">
+        <div class="tarot-card">
+            <div class="back-link">
+                <a href="../index.html">← 返回首页</a>
+            </div>
+            <h1 class="page-title">你的旅程</h1>
+            <p class="subtitle">近期的塔罗指引记录 · 点击查看详情</p>
+
+            <div id="cloudHistorySection" class="history-cloud-section" hidden>
+                <div class="history-section-heading">云端记录</div>
+                <div id="cloudHistoryList" class="history-list"></div>
+                <button id="cloudHistoryMore" class="btn btn-secondary" type="button" hidden>加载更多</button>
+                <div id="cloudHistoryStatus" class="history-cloud-status"></div>
+            </div>
+
+            <div class="history-section-heading">本机记录</div>
+            <div id="historyList" class="history-list">
+                <!-- 动态生成历史记录 -->
+            </div>
+
+            <div class="button-group">
+                <button class="btn btn-secondary" id="clearHistoryBtn">清空历史</button>
+                <button class="btn" id="refreshBtn">刷新</button>
+            </div>
+        </div>
+    </div>
+
+    <script src="../js/ai/knowledge.js?v=20261114-ai1"></script>
+    <script src="../js/ai/analysis.js?v=20261114-ai1"></script>
+    <script src="../js/ai/prompt.js?v=20261114-ai1"></script>
+    <script src="../js/ai/session.js?v=20261114-ai1"></script>
+    <script src="../js/api.js?v=20261115-auth1"></script>
+    <script src="../script.js?v=20261115-nokey2"></script>
+</body>
+</html>
+

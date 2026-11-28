@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Mystic Tarot | 自主抽牌</title>
+    <link rel="icon" type="image/svg+xml" href="../favicon.svg">
+    <link rel="stylesheet" href="../style.css?v=20261115-auth1">
+    <link rel="stylesheet" href="../css/ui-system.css?v=20261115-auth1">
+    <link rel="stylesheet" href="../css/auth.css?v=20261115-auth1">
+    <script src="../js/auth-guard.js?v=20261115-auth1"></script>
+</head>
+<body>
+    <div class="page-container">
+        <div class="tarot-card tarot-card-wide">
+            <div class="back-link">
+                <a href="../index.html">← 返回首页</a>
+            </div>
+            <h1 class="page-title">选 一 张 牌</h1>
+            <p class="subtitle" id="drawHint">凝神静气，点击任意一张牌即可抽取</p>
+
+            <div class="draw-mode-tabs">
+                <button class="draw-mode-tab active" data-mode="single" id="modeSingle">
+                    单抽模式
+                </button>
+                <button class="draw-mode-tab" data-mode="multi" id="modeMulti">
+                    多抽模式
+                </button>
+            </div>
+
+            <div class="multi-draw-config hidden" id="multiDrawConfig">
+                <label class="multi-draw-label">选择抽取张数：</label>
+                <div class="multi-draw-options" id="multiDrawOptions">
+                    <button class="multi-draw-opt" data-count="3">3张</button>
+                    <button class="multi-draw-opt active" data-count="5">5张</button>
+                    <button class="multi-draw-opt" data-count="7">7张</button>
+                    <button class="multi-draw-opt" data-count="10">10张</button>
+                </div>
+            </div>
+
+            <div class="spread-question-section">
+                <label class="spread-label" for="drawQuestion">你想问什么？（可选）</label>
+                <input type="text" id="drawQuestion" class="spread-input" maxlength="200"
+                       placeholder="例如：我和 TA 还有复合的可能吗？">
+                <p class="draw-question-hint">不填写也可以直接抽牌，AI 会按牌面做通用解读。</p>
+            </div>
+
+            <div class="deck-container" id="deckContainer">
+                <button class="deck-nav-btn deck-nav-left" id="deckNavLeft" aria-label="上一张牌">
+                    <span class="ui-chevron ui-chevron-left" aria-hidden="true"></span>
+                </button>
+                <div class="deck" id="deck"></div>
+                <button class="deck-nav-btn deck-nav-right" id="deckNavRight" aria-label="下一张牌">
+                    <span class="ui-chevron ui-chevron-right" aria-hidden="true"></span>
+                </button>
+            </div>
+
+            <div class="selected-cards-display" id="selectedCardsDisplay">
+                <div class="selected-cards-label">已选之牌</div>
+                <div class="selected-cards-list" id="selectedCardsList"></div>
+            </div>
+
+            <div class="deck-controls">
+                <button class="btn btn-secondary" id="reshuffleBtn">重新洗牌</button>
+                <select id="deckModeSelect" class="draw-mode-select">
+                    <option value="major">仅大阿卡纳（22张）</option>
+                    <option value="full">完整牌组（78张）</option>
+                </select>
+            </div>
+
+            <div class="progress-container hidden" id="progressContainer">
+                <div class="progress-info">
+                    <span class="progress-label" id="progressLabel">抽牌进度</span>
+                    <span class="progress-count" id="progressCount">0 / 5</span>
+                </div>
+                <div class="progress-bar-track">
+                    <div class="progress-bar-fill" id="progressFill"></div>
+                </div>
+                <div class="progress-cards" id="progressCards"></div>
+            </div>
+
+            <div class="multi-reveal-area hidden" id="multiRevealArea">
+                <button class="btn btn-pink btn-reveal-all" id="revealAllBtn">
+                    统一揭开所有牌
+                </button>
+                <p class="reveal-hint">所有卡牌已就位，点击按钮同步揭示</p>
+            </div>
+
+            <div class="drawn-card-display" id="drawnCardDisplay"></div>
+
+            <div class="multi-result-grid hidden" id="multiResultGrid"></div>
+
+            <div id="resultArea" class="result-area hidden"></div>
+        </div>
+    </div>
+
+    <script src="../js/ai/knowledge.js?v=20261114-ai1"></script>
+    <script src="../js/ai/analysis.js?v=20261114-ai1"></script>
+    <script src="../js/ai/prompt.js?v=20261114-ai1"></script>
+    <script src="../js/ai/session.js?v=20261114-ai1"></script>
+    <script src="../js/api.js?v=20261115-auth1"></script>
+    <script src="../script.js?v=20261115-nokey2"></script>
+</body>
+</html>
+

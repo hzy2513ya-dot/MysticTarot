@@ -1,0 +1,305 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <title>Tarot AI Engine Tests</title>
+    <style>
+        body { background: #111; color: #eee; font: 14px/1.6 Consolas, monospace; padding: 20px; }
+        pre { white-space: pre-wrap; }
+        .pass { color: #7fd18b; }
+        .fail { color: #ff8a80; }
+    </style>
+</head>
+<body>
+<pre id="result">RUNNING</pre>
+
+<script src="../tarot/js/ai/knowledge.js"></script>
+<script src="../tarot/js/ai/analysis.js"></script>
+<script src="../tarot/js/ai/prompt.js"></script>
+<script src="../tarot/js/ai/session.js"></script>
+
+<script src="../tarot/js/spreads/base.js"></script>
+<script src="../tarot/js/spreads/three-card.js"></script>
+<script src="../tarot/js/spreads/celtic-cross.js"></script>
+<script src="../tarot/js/spreads/hexagram.js"></script>
+<script src="../tarot/js/spreads/relationship.js"></script>
+<script src="../tarot/js/spreads/two-choices.js"></script>
+<script src="../tarot/js/spreads/zodiac.js"></script>
+<script src="../tarot/script.js"></script>
+
+<script>
+(function () {
+    'use strict';
+
+    var pass = 0;
+    var fail = 0;
+    var failures = [];
+
+    function assert(condition, message) {
+        if (condition) {
+            pass++;
+        } else {
+            fail++;
+            failures.push('FAIL: ' + message);
+        }
+    }
+
+    function assertEqual(actual, expected, message) {
+        assert(actual === expected, message + ' (expected=' + expected + ', actual=' + actual + ')');
+    }
+
+    function assertIncludes(text, needle, message) {
+        assert(String(text).indexOf(needle) !== -1, message + ' (missing=' + needle + ')');
+    }
+
+    function deck() {
+        return window.getFullDeck();
+    }
+
+    function buildReading(spreadId, ids, orientations, question) {
+        var def = window.TarotSpreads.get(spreadId);
+        var all = deck();
+        return {
+            id: 1001,
+            timestamp: '2026-11-14 18:00:00',
+            spreadId: spreadId,
+            spreadName: def ? def.name : '牌阵',
+            spreadDef: def,
+            question: question || '',
+            cards: ids.map(function (id, index) {
+                return { card: all[id], orientation: (orientations && orientations[index]) || '正位' };
+            })
+        };
+    }
+
+    function run(name, fn) {
+        try {
+            fn();
+        } catch (e) {
+            fail++;
+            failures.push('THROW in ' + name + ': ' + (e && e.message ? e.message : e));
+        }
+    }
+
+    // ---------- 1. 知识层 ----------
+    run('knowledge', function () {
+        var v = window.TarotKnowledge.validate();
+        assert(v.ok, 'knowledge validate errors: ' + v.errors.join(' | '));
+        assertEqual(v.count, 78, 'knowledge has 78 cards');
+        var all = deck();
+        all.forEach(function (card) {
+            var k = window.TarotKnowledge.getCard(card.id);
+            assert(!!k, 'knowledge entry exists for id ' + card.id);
+            if (k) {
+                assertEqual(k.name, card.name, 'knowledge name matches deck for id ' + card.id);
+            }
+        });
+    });
+
+    // ---------- 2. 问题解析 ----------
+    run('question-simple-love', function () {
+        var q = window.TarotAnalysis.analyzeQuestion('她还会想起我吗？', { cardCount: 3 });
+        assertEqual(q.domain, 'love', 'simple love domain');
+        assertEqual(q.intent, 'predict', 'simple love intent');
+        assertEqual(q.complexity, 'simple', 'simple love complexity');
+        assert(q.subQuestions.length >= 1, 'simple love has sub question');
+    });
+
+    run('question-complex-love', function () {
+        var q = window.TarotAnalysis.analyzeQuestion('我和前任还有机会复合吗？她是不是已经倾向于新人了？', { cardCount: 5 });
+        assertEqual(q.domain, 'love', 'complex love domain');
+        assert(q.domains.indexOf('love') !== -1, 'complex love domains contains love');
+        assert(q.subQuestions.length >= 2, 'complex love splits sub questions');
+        assertEqual(q.complexity, 'complex', 'complex love complexity');
+        assert(q.wantsClearAnswer, 'complex love wants clear answer');
+    });
+
+    run('question-career-time', function () {
+        var q = window.TarotAnalysis.analyzeQuestion('未来三个月我的事业发展如何？', { cardCount: 3 });
+        assertEqual(q.domain, 'career', 'career domain');
+        assertEqual(q.timeHorizon, '三个月', 'career time horizon');
+    });
+
+    run('question-decision', function () {
+        var q = window.TarotAnalysis.analyzeQuestion('我该不该留在现在的公司，还是跳槽？', { cardCount: 5 });
+        assert(q.domains.indexOf('career') !== -1, 'decision question detects career');
+        assert(q.domains.indexOf('decision') !== -1, 'decision question detects decision');
+        assertEqual(q.intent, 'decide', 'decision intent');
+    });
+
+    run('question-empty', function () {
+        var q = window.TarotAnalysis.analyzeQuestion('', { cardCount: 1 });
+        assert(q.isBlank, 'empty question isBlank');
+        assertEqual(q.complexity, 'simple', 'empty question simple');
+    });
+
+    // ---------- 3. 牌阵结构 ----------
+    run('spread-relationship', function () {
+        var reading = buildReading('relationship',
+            [6, 18, 37, 52, 44],
+            ['正位', '逆位', '正位', '逆位', '正位'],
+            '我和前任还有机会复合吗？她是不是已经倾向于新人了？');
+        var s = window.TarotAnalysis.analyzeSpread(reading);
+        assertEqual(s.total, 5, 'relationship total 5');
+        assertEqual(s.reversed, 2, 'relationship reversed 2');
+        assert(s.majors >= 1, 'relationship has majors');
+        assert(s.pairs.length >= 6, 'relationship pairs generated');
+        assert(s.pairs.some(function (p) { return p.label === '你×对方'; }), 'relationship has you x partner pair');
+        assert(s.pairs.some(function (p) { return p.tension; }), 'relationship has tension pair');
+        assert(s.notable.length > 0, 'relationship notable facts');
+    });
+
+    run('spread-celtic', function () {
+        var reading = buildReading('celtic_cross',
+            [0, 1, 2, 3, 4, 5, 6, 7, 8, 9],
+            ['正位', '逆位', '正位', '逆位', '正位', '逆位', '正位', '逆位', '正位', '逆位'],
+            '我目前的人生卡点在哪里？');
+        var s = window.TarotAnalysis.analyzeSpread(reading);
+        assertEqual(s.total, 10, 'celtic total 10');
+        assertEqual(s.reversed, 5, 'celtic reversed 5');
+        assert(s.pairs.some(function (p) { return p.label === '现状×阻碍'; }), 'celtic has present x challenge');
+        assert(s.pairs.some(function (p) { return p.label === '自我×环境'; }), 'celtic has self x environment');
+        assertEqual(s.outcome.name, window.getFullDeck()[9].name, 'celtic outcome card');
+    });
+
+    run('spread-zodiac', function () {
+        var ids = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11];
+        var reading = buildReading('zodiac', ids, ids.map(function (_, i) { return i % 3 === 0 ? '逆位' : '正位'; }), '今年整体运势如何？');
+        var s = window.TarotAnalysis.analyzeSpread(reading);
+        assertEqual(s.total, 12, 'zodiac total 12');
+        assert(s.pairs.some(function (p) { return p.label === '自我↔合作'; }), 'zodiac has opposite house pair');
+        assert(s.notable.length > 0, 'zodiac notable facts');
+    });
+
+    run('spread-two-choices', function () {
+        var reading = buildReading('two_choices', [22, 36, 50, 64, 1], ['正位', '正位', '逆位', '正位', '逆位'], '考研还是直接工作？');
+        var s = window.TarotAnalysis.analyzeSpread(reading);
+        assert(s.pairs.some(function (p) { return p.label === '路径A→结果A'; }), 'two choices path A pair');
+        assert(s.pairs.some(function (p) { return p.label === '结果A×结果B'; }), 'two choices outcome compare');
+    });
+
+    // ---------- 4. Prompt ----------
+    run('prompt-simple', function () {
+        var reading = buildReading('three_card', [0, 37, 44], ['正位', '正位', '逆位'], '她还会想起我吗？');
+        var p = window.TarotPrompt.composeReading({ mode: 'spread', reading: reading });
+        assertIncludes(p.system, '只能解读本次给出的牌', 'system has card lock rule');
+        assertIncludes(p.user, '她还会想起我吗？', 'prompt contains question');
+        assertIncludes(p.user, '愚者', 'prompt contains card 0');
+        assertIncludes(p.user, '圣杯 2', 'prompt contains card 2');
+        assertIncludes(p.user, '圣杯 9', 'prompt contains card 3');
+        assertIncludes(p.user, '简短直接', 'simple depth contract');
+        assert(p.meta.estimatedTokens > 0, 'prompt token estimate positive');
+    });
+
+    run('prompt-complex', function () {
+        var reading = buildReading('relationship',
+            [6, 18, 37, 52, 44],
+            ['正位', '逆位', '正位', '逆位', '正位'],
+            '我和前任还有机会复合吗？她是不是已经倾向于新人了？');
+        var p = window.TarotPrompt.composeReading({ mode: 'spread', reading: reading });
+        assertIncludes(p.user, '核心诊断', 'complex depth contract');
+        assertIncludes(p.user, '牌间关系与矛盾', 'complex relation section');
+        assertIncludes(p.user, '恋人', 'contains lovers');
+        assertIncludes(p.user, '宝剑 3', 'contains swords 3');
+        assertIncludes(p.user, '结果位', 'contains outcome note');
+        assert(p.meta.estimatedTokens < 3500, 'complex prompt under 3500 estimated tokens, actual=' + p.meta.estimatedTokens);
+        assert(p.meta.question.complexity === 'complex', 'complex question classification');
+    });
+
+    run('prompt-card-set-exact', function () {
+        var reading = buildReading('celtic_cross',
+            [0, 1, 2, 3, 4, 5, 6, 7, 8, 9],
+            ['正位', '逆位', '正位', '逆位', '正位', '逆位', '正位', '逆位', '正位', '逆位'],
+            '我目前的人生卡点在哪里？');
+        var p = window.TarotPrompt.composeReading({ mode: 'spread', reading: reading });
+        var lock = p.user.match(/本次只能使用以下\s*\d+\s*张牌：([^\n]+)。/);
+        assert(!!lock, 'prompt has fixed card lock line');
+        if (lock) {
+            var locked = lock[1].split('、').map(function (item) {
+                return item.replace(/（[^）]*）/g, '').trim();
+            }).filter(Boolean).sort();
+            var expected = reading.cards.map(function (entry) { return entry.card.name; }).sort();
+            assertEqual(locked.join(','), expected.join(','), 'fixed card list equals drawn cards');
+        }
+        assert(!/命运之轮正在转动/.test(p.system), 'system avoids card-name cliché');
+    });
+
+    run('prompt-followup', function () {
+        var reading = buildReading('relationship',
+            [6, 18, 37, 52, 44],
+            ['正位', '逆位', '正位', '逆位', '正位'],
+            '我和前任还有机会复合吗？');
+        var session = window.TarotSession.create(reading, { depth: 'complex' });
+        session.lastVerdict = '更倾向于仍有情感牵连，但复合阻力主要来自沟通断裂。';
+        window.TarotSession.addTurn(session, 'user', '她是不是已经喜欢上别人了？');
+        window.TarotSession.addTurn(session, 'assistant', '牌面没有直接证据支持“已经喜欢别人”，月亮更像是猜测与不安。');
+        var p = window.TarotPrompt.composeFollowup(window.TarotSession.compact(session, 1600), '如果她真的有新人，我还有必要坚持吗？');
+        assertIncludes(p.user, '会话锚点', 'followup has anchor');
+        assertIncludes(p.user, '我和前任还有机会复合吗？', 'followup has original question');
+        assertIncludes(p.user, '恋人', 'followup has fixed cards');
+        assertIncludes(p.user, '上一轮核心判断', 'followup has last verdict');
+        assertIncludes(p.user, '如果她真的有新人', 'followup has new question');
+        assertIncludes(p.system, '不得把上一轮', 'followup system has speculation rule');
+    });
+
+    // ---------- 5. 会话与 SSE ----------
+    run('session-compact', function () {
+        var reading = buildReading('celtic_cross',
+            [0, 1, 2, 3, 4, 5, 6, 7, 8, 9],
+            ['正位', '正位', '正位', '正位', '正位', '正位', '正位', '正位', '正位', '正位'],
+            '我目前的人生卡点在哪里？');
+        var session = window.TarotSession.create(reading);
+        session.lastVerdict = '核心判断：当前卡点不在能力，而在是否愿意结束一个已经失效的旧结构。';
+        for (var i = 0; i < 12; i++) {
+            window.TarotSession.addTurn(session, 'user', '追问 ' + i);
+            window.TarotSession.addTurn(session, 'assistant', '回答 ' + i + '：' + new Array(40).join('内容'));
+        }
+        var compact = window.TarotSession.compact(session, 900);
+        assert(compact.turns.length >= 2, 'compact keeps at least 2 turns');
+        assert(compact.turns.length < session.turns.length, 'compact trims old turns');
+        assertEqual(compact.originalQuestion, session.originalQuestion, 'compact keeps original question');
+        assertEqual(compact.lastVerdict, session.lastVerdict, 'compact keeps verdict');
+    });
+
+    run('session-verdict', function () {
+        var v = window.TarotSession.extractVerdict('核心判断：更倾向于暂时不会复合，阻力在信任。\n\n## 牌位分析\n...');
+        assertIncludes(v, '更倾向于暂时不会复合', 'extract labeled verdict');
+        var v2 = window.TarotSession.extractVerdict('这组牌更像是在说：关系没有完全断，但双方都在等对方先动。\n\n第二段');
+        assertIncludes(v2, '关系没有完全断', 'extract first paragraph verdict');
+    });
+
+    run('session-sse', function () {
+        var buffer = '';
+        var r1 = window.TarotSession.parseChunk(buffer, 'data: {"choices":[{"delta":{"content":"你"}}]}\n\ndata: {"choices"');
+        assertEqual(r1.events.length, 1, 'sse first event parsed');
+        assertEqual(r1.events[0].payload.choices[0].delta.content, '你', 'sse content');
+        assertIncludes(r1.buffer, '"choices"', 'sse keeps partial line in buffer');
+        var r2 = window.TarotSession.parseChunk(r1.buffer, ':[{"delta":{"content":"好"}}]}\n\ndata: [DONE]\n\n');
+        assertEqual(r2.events.length, 2, 'sse second chunk two events');
+        assertEqual(r2.events[0].payload.choices[0].delta.content, '好', 'sse second content');
+        assert(r2.done, 'sse done flag');
+        var r3 = window.TarotSession.parseChunk('', 'data: {bad json}\n\n');
+        assertEqual(r3.events[0].type, 'malformed', 'sse malformed event');
+    });
+
+    // ---------- 6. 异常输入 ----------
+    run('invalid-input', function () {
+        var q1 = window.TarotAnalysis.analyzeQuestion('', { cardCount: 1 });
+        assert(q1.isBlank, 'blank input');
+        var q2 = window.TarotAnalysis.analyzeQuestion('？？？', { cardCount: 1 });
+        assertEqual(q2.complexity, 'simple', 'punctuation-only input simple');
+        var long = '我想知道'.repeat(40) + '？';
+        var q3 = window.TarotAnalysis.analyzeQuestion(long, { cardCount: 10 });
+        assertEqual(q3.complexity, 'complex', 'long input complex');
+        var reading = buildReading('three_card', [0, 1, 2], ['正位', '正位', '正位'], '');
+        var p = window.TarotPrompt.composeReading({ mode: 'spread', reading: reading });
+        assertIncludes(p.user, '用户没有提供具体问题', 'blank question prompt note');
+    });
+
+    var output = 'PASS=' + pass + ';FAIL=' + fail + '\n' + failures.join('\n');
+    document.getElementById('result').textContent = output;
+    document.title = 'PASS=' + pass + ';FAIL=' + fail;
+})();
+</script>
+</body>
+</html>
